@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML-in-Canvas — minimal 2D starter</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 44rem; padding: 0 1rem; }
+  .card { border: 1px solid #999; border-radius: 12px; padding: 1.25rem; }
+  .btn { display: inline-block; padding: .5rem 1rem; border-radius: 8px; background: #111; color: #fff; text-decoration: none; }
+  body.fx { margin: 0; max-width: none; padding: 0; }
+  body.fx #c { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  body.fx .card { border: 0; }
+</style>
+</head>
+<body>
+
+<canvas id="c" width="600" height="400" content="drawable" layoutsubtree aria-label="Article">
+  <section class="card" id="card" drawable>
+    <h1>It is still a web page</h1>
+    <p>Your browser can search these words, translate them and read them aloud.
+       Select this text — it stays real HTML even while the canvas moves it.</p>
+    <a class="btn" id="cta" href="#book" drawable>Book now</a>
+  </section>
+</canvas>
+
+<noscript><p>Enable JavaScript for the canvas effect; the text above remains fully readable.</p></noscript>
+
+<script>
+(function () {
+  'use strict';
+  function proto(n){ const c = window[n]; return (c && c.prototype) || null; }
+  function has(names, protos){
+    for (const p of protos){ if(!p) continue;
+      for (const n of names){ if (typeof p[n] === 'function') return true; } }
+    return false;
+  }
+  const supported = has(['drawElementImage','drawElement'], [proto('CanvasRenderingContext2D')]);
+  document.body.classList.toggle('fx', supported);
+  if (!supported) return;
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const card = document.getElementById('card');
+  const cta = document.getElementById('cta');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  new ResizeObserver(([entry]) => {
+    const dpc = entry.devicePixelContentBoxSize;
+    canvas.width  = dpc ? dpc[0].inlineSize : Math.round(entry.contentRect.width * devicePixelRatio);
+    canvas.height = dpc ? dpc[0].blockSize  : Math.round(entry.contentRect.height * devicePixelRatio);
+    canvas.requestPaint();
+  }).observe(canvas, ('devicePixelContentBoxSize' in ResizeObserverEntry.prototype)
+    ? { box: 'device-pixel-content-box' } : {});
+
+  let t = 0;
+  canvas.onpaint = () => {
+    ctx.reset();
+    const y = reduceMotion ? 24 : 24 + Math.sin(t += 0.02) * 8;
+    ctx.drawElementImage(card, 24, y);
+    ctx.drawElementImage(cta, 48, y + 120);
+    if (!reduceMotion && !document.hidden) requestAnimationFrame(() => canvas.requestPaint());
+  };
+  canvas.requestPaint();
+})();
+</script>
+</body>
+</html>

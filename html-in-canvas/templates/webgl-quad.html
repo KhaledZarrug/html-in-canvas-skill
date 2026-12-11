@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML-in-Canvas — WebGL quad starter</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 44rem; padding: 0 1rem; }
+  .card { border: 1px solid #999; border-radius: 12px; padding: 1.25rem; }
+  body.fx { margin: 0; max-width: none; padding: 0; }
+  body.fx #c { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+
+<canvas id="c" content="drawable" layoutsubtree aria-label="Article">
+  <section class="card" id="ui" drawable>
+    <h1>Real HTML, bent by WebGL</h1>
+    <p>Type here — the field is live DOM under a texture:</p>
+    <input id="name" placeholder="Your name" aria-label="Your name">
+    <p><a href="#go">A real link</a></p>
+  </section>
+</canvas>
+
+<script>
+(function () {
+  'use strict';
+  const p2 = (window.CanvasRenderingContext2D || {}).prototype;
+  const supportedGL = !!p2 && typeof p2.drawElementImage === 'function';
+  document.body.classList.toggle('fx', supportedGL);
+  if (!supportedGL) return;
+
+  const canvas = document.getElementById('c');
+  const el = document.getElementById('ui');
+  const gl = canvas.getContext('webgl2');
+  if (!gl) { document.body.classList.remove('fx'); return; }
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  function upload() {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    const fn = gl.texElementSubImage2D || gl.texElementImage2D;
+    if (fn) fn.call(gl, gl.TEXTURE_2D, 0, 0, 0, w, h, el);
+  }
+
+  const vs = `#version 300 es
+    layout(location=0) in vec2 p; layout(location=1) in vec2 uv;
+    uniform mat4 uMVP; out vec2 vUv;
+    void main(){ vUv = uv; gl_Position = uMVP * vec4(p, 0., 1.); }`;
+  const fs = `#version 300 es
+    precision mediump float; uniform sampler2D uTex; in vec2 vUv; out vec4 o;
+    void main(){ o = texture(uTex, vUv); }`;
+  function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const verts = new Float32Array([
+    -0.5,-0.5, 0,1,   0.5,-0.5, 1,1,   -0.5,0.5, 0,0,
+     0.5,-0.5, 1,1,   0.5, 0.5, 1,0,   -0.5,0.5, 0,0,
+  ]);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+
+  function mvpAt(t){
+    const a = Math.sin(t * 0.0006) * 0.35;
+    const c = Math.cos(a), s = Math.sin(a);
+    return new Float32Array([c, s, 0, 0,  -s, c, 0, 0,  0, 0, 1, 0,  0, 0, 0, 1]);
+  }
+
+  function computeCanvasTransform(mvp){
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const toGL = new DOMMatrix().scale(1/w, -1/h, 1/h).translate(-w/2, -h/2);
+    const mvpDOM = new DOMMatrix(Array.from(mvp));
+    const toVP = new DOMMatrix()
+      .translate(canvas.clientWidth/2, canvas.clientHeight/2)
+      .scale(canvas.clientWidth/2, -canvas.clientHeight/2, canvas.clientHeight/2);
+    return toVP.multiply(mvpDOM).multiply(toGL);
+  }
+
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(now){
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== W || canvas.height !== H){ canvas.width = W; canvas.height = H; }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    upload();
+    const mvp = mvpAt(reduceMotion ? 0 : now);
+    gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uMVP'), false, mvp);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    canvas.updateElementGeometry(el, { canvasTransform: computeCanvasTransform(mvp) });
+    if (!reduceMotion && !document.hidden) requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('paint', () => {});
+  canvas.requestPaint();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
