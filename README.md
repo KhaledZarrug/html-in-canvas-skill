@@ -1,6 +1,6 @@
 # HTML-in-Canvas Skill
 
-A portable Hermes Agent skill for building pages where real HTML text, links, and forms stay selectable, clickable, and accessible while Canvas 2D / WebGL / WebGPU warps, melts, ripples, or places them on 3D shapes.
+A portable coding Agents skill for building pages where real HTML text, links, and forms stay selectable, clickable, and accessible while Canvas 2D / WebGL / WebGPU warps, melts, ripples, or places them on 3D shapes.
 
 ## What it covers
 
