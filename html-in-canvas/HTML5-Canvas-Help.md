@@ -166,6 +166,3 @@ Here are 100+ HTML5 Canvas & HTML-in-Canvas features that make webpages feel int
 
 **Always provide fallbacks**: Essential buttons, text, and navigation must remain accessible and readable even if canvas effects are disabled or unsupported.
 
----
-
-*Help file generated from "Here are 100 HTML5 Canvas" and "Here are 100 HTML5 Canvas-2" documents attached to Hermes session.*
